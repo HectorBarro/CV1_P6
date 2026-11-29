@@ -45,7 +45,7 @@
     },
     "YOLOv10-S": {
       "ms": 26.959,
-      "params": 8071770,
+      "params": 7249669,
       "entrenamiento_min": 19.14
     },
     "Ensemble": {

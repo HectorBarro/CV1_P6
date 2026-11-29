@@ -47,7 +47,8 @@ RESULTS_ROOT = Path("resultados")    # relativa al directorio de trabajo (= carp
 
 DATASET = "Francesco/pills-sxdht"
 # Limpieza de clases (sección 4 del baseline): se descartan la supercategoría `pills` (id 0,
-# sin anotaciones) e `Ibuphil 600 mg` (id 2, una sola instancia en train). Las etiquetas
+# sin anotaciones) e `Ibuphil 600 mg` (id 2, una sola instancia en train y otra en test; se
+# eliminan las dos imágenes enteras). Las etiquetas
 # se reasignan a 1..7 porque la 0 es el fondo en torchvision.
 KEEP_IDS = [1, 3, 4, 5, 6, 7, 8]
 DROP_IDS = {0, 2}

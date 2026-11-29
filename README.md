@@ -5,6 +5,10 @@ Quitamos `pills` (no tiene cajas) e `Ibuphil 600 mg` (solo sale en la imagen 12 
 
 `mapviz.py` (el del profesor) esta en la raiz y lo usamos los dos detectores para calcular el mAP y el TIDE.
 
+## Analisis del dataset (`analisis_dataset.ipynb`)
+
+Analisis exploratorio comun a los dos detectores: cajas por clase, tamaño de las cajas (criterio de COCO), pastillas por imagen, un ejemplo de cada clase y los retos visuales del dataset. No entrena nada: se ejecuta en local en CPU en menos de un minuto (`pip install datasets pandas matplotlib`). Guarda las figuras de la presentacion en `docs/figuras_presentacion/`.
+
 ## YOLOv10-S (carpeta `yolov10/`)
 
 | notebook | que hace | donde |

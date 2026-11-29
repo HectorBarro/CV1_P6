@@ -129,6 +129,14 @@ class PillsDataset(Dataset):
         self.ds = hf_ds.filter(lambda o: not any(c in DROP_IDS for c in o["category"]),
                                input_columns="objects")
         self.transforms = transforms
+        # Cada imagen se identifica por su image_id de Hugging Face (el mismo que usa YOLOv10),
+        # no por su posición en el dataset filtrado
+        self.ids = [str(i) for i in self.ds["image_id"]]
+        self._pos = {img_id: i for i, img_id in enumerate(self.ids)}
+
+    def index_of(self, image_id):
+        """Posición en el dataset de la imagen con ese image_id."""
+        return self._pos[str(image_id)]
 
     def __len__(self):
         return len(self.ds)
@@ -416,12 +424,12 @@ def plot_examples(model, dataset, classes, out_path, n=6, seed=42, score_thr=0.5
             labels=[f"{classes[l]} {s:.2f}" for l, s in zip(pred["labels"][keep].tolist(), pred["scores"][keep].tolist())],
         )
         ax.imshow(canvas.permute(1, 2, 0))
-        ax.set_title(f"test #{i} | GT: {', '.join(classes[l] for l in tgt['labels'].tolist())}", fontsize=9)
+        ax.set_title(f"test {dataset.ids[int(i)]} | GT: {', '.join(classes[l] for l in tgt['labels'].tolist())}", fontsize=9)
         ax.axis("off")
     plt.tight_layout()
     plt.savefig(out_path, dpi=110)
     plt.show()
-    return idxs
+    return [dataset.ids[int(i)] for i in idxs]
 
 
 @torch.no_grad()
@@ -515,11 +523,11 @@ def wbf(preds_list, iou_thr=0.55, max_dets=100, weights=None):
 
 
 def predictions_to_mapviz(preds, targets, classes):
-    """Listas de predicciones y targets (en el orden del dataset) -> (gts, preds) de mapviz,
+    """Listas de predicciones y targets (con su image_id) -> (gts, preds) de mapviz,
     el mismo formato que `collect_predictions`."""
     gts, out = [], []
-    for idx, (t, o) in enumerate(zip(targets, preds)):
-        img = str(idx)
+    for t, o in zip(targets, preds):
+        img = str(t["image_id"])
         for b, l in zip(torch.as_tensor(t["boxes"]).tolist(), t["labels"].tolist()):
             gts.append(dict(img=img, cls=classes[l], box=tuple(b)))
         for b, l, s in zip(o["boxes"].tolist(), o["labels"].tolist(), o["scores"].tolist()):
@@ -547,18 +555,17 @@ def import_mapviz():
 
 @torch.no_grad()
 def collect_predictions(model, loader, classes):
-    """Cajas reales y predicciones en el formato de mapviz. El loader no debe barajar."""
+    """Cajas reales y predicciones en el formato de mapviz, identificadas por image_id."""
     model.eval()
-    gts, preds, idx = [], [], 0
+    gts, preds = [], []
     for images, targets in loader:
         outputs = model([img.to(device) for img in images])
         for t, o in zip(targets, outputs):
-            img = str(idx)
+            img = str(t["image_id"])  # el image_id de Hugging Face, el mismo que usa YOLOv10
             for b, l in zip(t["boxes"].tolist(), t["labels"].tolist()):
                 gts.append(dict(img=img, cls=classes[l], box=tuple(b)))
             for b, l, s in zip(o["boxes"].cpu().tolist(), o["labels"].cpu().tolist(), o["scores"].cpu().tolist()):
                 preds.append(dict(img=img, cls=classes[l], box=tuple(b), score=s))
-            idx += 1
     return gts, preds
 
 
@@ -718,7 +725,7 @@ def plot_worst_images(gts, preds, tide_result, dataset, out_path, n=6, min_score
     """Imágenes con más errores (sección 13.5 del baseline). `tide_result` = tide["test@0.5"]."""
     mv = import_mapviz()
     worst = mv.worst_images(gts, preds, tide_result, n=n)
-    images_np = {img: dataset[int(img)][0].permute(1, 2, 0).numpy() for img in worst}
+    images_np = {img: dataset[dataset.index_of(img)][0].permute(1, 2, 0).numpy() for img in worst}
     show_and_save(mv.show_errors, out_path, gts, preds, tide_result, worst,
                   image=images_np, ncols=3, min_score=min_score)
     return worst
